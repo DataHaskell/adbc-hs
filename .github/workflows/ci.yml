@@ -1,0 +1,101 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: ${{ matrix.os }} / GHC ${{ matrix.ghc }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            ghc: "9.6.7"
+          - os: ubuntu-latest
+            ghc: "9.8.4"
+          - os: ubuntu-latest
+            ghc: "9.10.3"
+          - os: ubuntu-latest
+            ghc: "9.12.2"
+          - os: macos-latest
+            ghc: "9.10.3"
+          - os: windows-latest
+            ghc: "9.10.3"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: haskell-actions/setup@v2
+        id: setup-haskell
+        with:
+          ghc-version: ${{ matrix.ghc }}
+          cabal-version: latest
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ${{ steps.setup-haskell.outputs.cabal-store }}
+            dist-newstyle
+          key: ${{ runner.os }}-ghc-${{ matrix.ghc }}-${{ hashFiles('adbc.cabal') }}
+          restore-keys: |
+            ${{ runner.os }}-ghc-${{ matrix.ghc }}-
+
+      - name: Check cabal file
+        run: cabal check
+
+      - name: Update Hackage index
+        run: cabal update
+
+      - name: Build and test
+        run: cabal test --test-show-details=direct
+
+  sdist-haddock-and-c-lint:
+    name: sdist, Haddock & C strict lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: haskell-actions/setup@v2
+        id: setup-haskell
+        with:
+          ghc-version: "9.10.3"
+          cabal-version: latest
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ${{ steps.setup-haskell.outputs.cabal-store }}
+            dist-newstyle
+          key: ${{ runner.os }}-sdist-ghc-9.10.3-${{ hashFiles('adbc.cabal') }}
+          restore-keys: |
+            ${{ runner.os }}-sdist-ghc-9.10.3-
+
+      - name: Compile C sources with -Wall -Wextra -Werror
+        run: |
+          cc -Wall -Wextra -Werror -Icbits -c cbits/adbc_shim.c -o /tmp/adbc_shim.o
+          cc -Wall -Wextra -Werror -shared -fPIC -Icbits tests/mock_driver.c -o /tmp/mock_driver.so
+
+      - name: Update Hackage index
+        run: cabal update
+
+      - name: Check cabal file
+        run: cabal check
+
+      - name: Build Haddock for Hackage
+        run: cabal haddock --haddock-for-hackage
+
+      - name: Verify sdist tarball builds and passes tests
+        run: |
+          cabal sdist --output-directory /tmp/sdist-out
+          mkdir -p /tmp/sdist-verify
+          tar -xzf /tmp/sdist-out/adbc-*.tar.gz -C /tmp/sdist-verify
+          cd /tmp/sdist-verify/adbc-*
+          cabal test --test-show-details=direct
