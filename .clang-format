@@ -1,0 +1,6 @@
+# Follows Apache Arrow ADBC (.clang-format)
+---
+BasedOnStyle: Google
+ColumnLimit: 90
+DerivePointerAlignment: false
+IncludeBlocks: Preserve
