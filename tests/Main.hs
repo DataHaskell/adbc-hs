@@ -4,8 +4,8 @@ module Main (main) where
 
 import Control.Exception (bracket)
 import Control.Monad (when)
-import Data.Maybe (fromMaybe)
-import System.Directory (doesFileExist, getTemporaryDirectory, removeFile)
+import Data.Maybe (catMaybes, listToMaybe)
+import System.Directory (doesFileExist, findExecutable, getTemporaryDirectory, removeFile)
 import System.Environment (lookupEnv)
 import System.Exit (exitFailure)
 import System.FilePath ((</>))
@@ -18,15 +18,28 @@ import Test.ADBC.SQLite (sqliteIntegrationTests)
 import Test.ADBC.Validation (validationTests)
 import Test.ADBC.VersionCompat (versionCompatTests)
 
+findCCompiler :: IO String
+findCCompiler = do
+    mCc <- lookupEnv "CC"
+    case mCc of
+        Just c | not (null c) -> pure c
+        _ -> do
+            let (fallback, candidates) = case SysInfo.os of
+                    "mingw32" -> ("clang", ["clang", "gcc", "cc"])
+                    _ -> ("cc", ["cc", "clang", "gcc"])
+            found <- mapM findExecutable candidates
+            case listToMaybe (catMaybes found) of
+                Just exe -> pure exe
+                Nothing -> pure fallback
+
 withCompiledMockDriver :: (FilePath -> IO a) -> IO a
 withCompiledMockDriver action = do
     tmp <- getTemporaryDirectory
-    mCc <- lookupEnv "CC"
-    let (defaultCc, libName, extraFlags) = case SysInfo.os of
-            "mingw32" -> ("gcc", "adbc_driver_mock_driver.dll", ["-shared"])
-            "darwin" -> ("cc", "libadbc_driver_mock_driver.dylib", ["-dynamiclib", "-fPIC"])
-            _ -> ("cc", "libadbc_driver_mock_driver.so", ["-shared", "-fPIC"])
-        cc = fromMaybe defaultCc mCc
+    cc <- findCCompiler
+    let (libName, extraFlags) = case SysInfo.os of
+            "mingw32" -> ("adbc_driver_mock_driver.dll", ["-shared"])
+            "darwin" -> ("libadbc_driver_mock_driver.dylib", ["-dynamiclib", "-fPIC"])
+            _ -> ("libadbc_driver_mock_driver.so", ["-shared", "-fPIC"])
         libPath = tmp </> libName
     bracket
         ( do

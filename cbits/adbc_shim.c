@@ -6,6 +6,9 @@
  * exposes flat, NULL-safe C entry points for Haskell FFI.
  */
 
+#ifndef ADBC_EXPORT
+#define ADBC_EXPORT
+#endif
 #include "arrow-adbc/adbc.h"
 
 #include <ctype.h>
@@ -137,24 +140,24 @@ void adbc_hs_derive_entrypoint(const char* path, char* out, size_t out_len) {
   }
   stem[stem_len] = '\0';
 
-  char pascal[256];
+  char pascal_name[256];
   size_t pi = 0;
   int cap_next = 1;
-  for (size_t i = 0; i < stem_len && pi + 1 < sizeof(pascal); ++i) {
+  for (size_t i = 0; i < stem_len && pi + 1 < sizeof(pascal_name); ++i) {
     unsigned char c = (unsigned char)stem[i];
     if (c == '_' || c == '-') {
       cap_next = 1;
     } else {
-      pascal[pi++] = cap_next ? (char)toupper(c) : (char)tolower(c);
+      pascal_name[pi++] = cap_next ? (char)toupper(c) : (char)tolower(c);
       cap_next = 0;
     }
   }
-  pascal[pi] = '\0';
+  pascal_name[pi] = '\0';
 
-  if (strncmp(pascal, "Adbc", 4) == 0) {
-    snprintf(out, out_len, "%sInit", pascal);
+  if (strncmp(pascal_name, "Adbc", 4) == 0) {
+    snprintf(out, out_len, "%sInit", pascal_name);
   } else {
-    snprintf(out, out_len, "Adbc%sInit", pascal);
+    snprintf(out, out_len, "Adbc%sInit", pascal_name);
   }
 }
 

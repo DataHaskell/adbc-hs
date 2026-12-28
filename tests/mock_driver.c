@@ -9,6 +9,7 @@
  *   - AdbcDriverFailInit       (returns ADBC_STATUS_INTERNAL with custom message)
  */
 
+#define ADBC_EXPORTING 1
 #include "arrow-adbc/adbc.h"
 
 #include <stdint.h>

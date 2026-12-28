@@ -160,7 +160,7 @@ testManifestEnvAndFlags driverSo = TestCase $ do
                 , "[Driver]"
                 , "entrypoint = \"AdbcDriverMockDriverInit\""
                 , "[Driver.shared]"
-                , currentPlatformKey <> " = \"" <> T.pack driverSo <> "\" # inline comment"
+                , currentPlatformKey <> " = '" <> T.pack driverSo <> "' # inline comment"
                 ]
     assertEqual
         "parseDriverManifest"
